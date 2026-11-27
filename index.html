@@ -246,11 +246,26 @@ $('f').addEventListener('submit',async e=>{
   if($('ac').value.trim())body.agreementCode=$('ac').value.trim();
   $('go').disabled=true;$('go').innerHTML='<span class="spin"></span> Cotando…';
   const res=await Promise.all(prods.map(p=>quote(p,body)));
+  if(!body.toDelivery){const codes=new Set();res.forEach(r=>(r.list||[]).forEach(q=>codes.add(q.destinationPointCode)));await Promise.all([...codes].filter(c=>!(c in POINTS)).map(loadPoint));}
   $('go').disabled=false;$('go').textContent='Cotar frete';
   render(res,vols,o,d);
   $('resSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
 });
 
+const POINTS={};
+async function loadPoint(code){
+  try{const r=await fetch(API+'/operations/points?code='+encodeURIComponent(code),{headers:{companyKey:KEY,language:'pt-BR'}});const j=await r.json();POINTS[code]=Array.isArray(j)&&j[0]?j[0]:null}catch(e){POINTS[code]=null}
+}
+const tc=s=>String(s||'').toLowerCase().replace(/(^|[\s/(-])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());
+const nm=s=>tc(s).replace(/\bS\/a\b/g,'S/A').replace(/\bLtda\b/g,'LTDA').replace(/\bMe\b/g,'ME').replace(/\bEpp\b/g,'EPP');
+const fmtPhone=s=>{const d=String(s||'').replace(/\D/g,'');return d.length===10?`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`:d.length===11?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:String(s||'')};
+const hours=p=>{
+  const by={};(p.officeHours||[]).forEach(o=>{(by[o.day]=by[o.day]||[]).push([o.from,o.to])});
+  const m=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+  return Object.entries(by).map(([day,arr])=>{arr.sort((a,b)=>m(a[0])-m(b[0]));const out=[];arr.forEach(([f,t])=>{const l=out[out.length-1];if(l&&m(f)-m(l[1])<=1)l[1]=t;else out.push([f,t])});
+    return `${day.replace('Dias úteis (Seg-Sex)','Seg a Sex')}: ${out.map(([f,t])=>f+' às '+t).join(' e ')}`}).join(' · ');
+};
+const addrOf=p=>p?`${String(p.address||'').replace(/^(Avenida|Rua|Av)\.\s/,'$1 ')}${p.addressNumber?', '+p.addressNumber:''}${p.addressComplement&&p.addressComplement.trim()&&!/^-/.test(p.addressComplement.trim())?' ('+p.addressComplement.trim()+')':''} – ${tc(p.neighborhood)}, ${tc(p.city)}/${p.state} – CEP ${fmtCep(p.postalCode)}`:'';
 function render(res,vols,o,d,keep){
   state=[res,vols,o,d];
   const prevPick=new Set(keep?[...document.querySelectorAll('.pick:checked')].map(c=>c.dataset.c):[]);
@@ -270,7 +285,7 @@ function render(res,vols,o,d,keep){
     h+='<p class="base" style="margin:0 0 12px">Marque <b>Enviar ao cliente</b> nos serviços que vão na mensagem.</p>';
     h+='<div class="grid">'+ok.map((q,i)=>`<div class="res ${i===0?'best':''}">${i===0?'<span class="tag">Mais barato</span>':''}
       <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(keyOf(q))}" ${prevPick.has(keyOf(q))?'checked':''}> Enviar ao cliente</label>
-      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>${retira?`<div class="dest">Retirada em <b>${esc(destLbl(q))}</b></div>`:''}
+      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>${retira?`<div class="dest">Retirada em <b>${esc(destLbl(q))}</b>${POINTS[q.destinationPointCode]?`<br>${esc(addrOf(POINTS[q.destinationPointCode]))}<br>${esc(hours(POINTS[q.destinationPointCode]))}${POINTS[q.destinationPointCode].phoneNumber?' · Tel. '+esc(fmtPhone(POINTS[q.destinationPointCode].phoneNumber)):''}`:''}</div>`:''}
       <div class="tot">${brl(q.final)}${q.final!==q.totalValue?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
       <div class="pz">${esc(q.timeToDelivery)} dias úteis${q.agreementInfo?' · acordo: '+esc(q.agreementInfo):''}</div>
       <table><tr><td>Frete</td><td>${brl(q.freightValue)}</td></tr>${q.desc?`<tr class="dsc"><td>Desconto ${q.pct.toLocaleString('pt-BR')}% no frete</td><td>− ${brl(q.desc)}</td></tr>`:''}${(q.charges||[]).map(c=>`<tr><td>${esc(c.description)}</td><td>${brl(c.value)}</td></tr>`+(isTxtf(c)?`<tr class="dsc"><td>Desconto 100% na taxa de transferência</td><td>− ${brl(c.value)}</td></tr>`:'')).join('')}${q.txOld?`<tr><td>Taxa de transferência (${q.txKg} kg × R$ 0,50)</td><td>${brl(q.txNew)}</td></tr>`:''}</table>
@@ -315,7 +330,10 @@ function render(res,vols,o,d,keep){
     if(!sel.length){$('txt').value='';$('msgHint').className='hint bad';$('msgHint').textContent='Marque pelo menos um serviço para montar a mensagem.';updWa();return}
     $('msgHint').className='hint';$('msgHint').textContent=`${sel.length} serviço${sel.length>1?'s':''} na mensagem.`;
     $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n`+
-      sel.map(q=>`✅ *${NAME[q.serviceCode]||q.serviceDescription}*${retira?` (retirada em ${destLbl(q)})`:''}: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`).join('\n')+
+      sel.map(q=>{const p=retira&&POINTS[q.destinationPointCode];
+        let t=`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`;
+        if(retira)t+=p?`\n   📍 Retirada: ${nm(p.name)}\n   ${addrOf(p)}\n   🕘 ${hours(p)}${p.phoneNumber?`\n   ☎️ ${fmtPhone(p.phoneNumber)}`:''}`:`\n   📍 Retirada em ${destLbl(q)}`;
+        return t}).join(retira?'\n\n':'\n')+
       `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`;
     updWa();
   };
