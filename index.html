@@ -44,9 +44,9 @@ textarea{width:100%;font:15px/1.5 Ubuntu,sans-serif;padding:10px 12px;border:1px
 .all{margin-bottom:12px}.allrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pct{position:relative;width:110px}.pct input{padding-right:28px;text-align:right}.pct span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
 .ghost{background:none;border:1px solid var(--or);color:var(--or);border-radius:8px;padding:10px 14px;font:500 14px Ubuntu,sans-serif;cursor:pointer;min-height:44px}
-.svcwrap{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px 20px}
-@media(max-width:760px){.svcwrap{grid-template-columns:minmax(0,1fr)}}
-.svccol{display:grid;gap:8px}.svccol .srow{border-color:var(--or)}
+.svcwrap{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:16px 20px}
+@media(max-width:980px){.svcwrap{grid-template-columns:minmax(0,1fr)}}
+.svccol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.svccol .srow.on1{border-color:var(--or)}
 .gtitle{font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:500}
 .svcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 12px}
@@ -151,7 +151,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
 <script>
 {
 const API='https://api-golcargo.nexlog.com/api', KEY='G3', BASE='VNH';
-const SVCS=[['URGENTE','Urgente',1,1],['RAPIDO','Rápido',1,1],['ECONOMICO','Econômico',1,1],['URGENTE/KG','Urgente/kg',0,0],['RAPIDO/KG','Rápido/kg',0,0],['CHEGOL','CheGol',0,0],['CHEGOLMINI','CheGol Mini',0,0],['GCE','E-Gollog',0,0],['ECG','E-Gollog por grama',0,0]];
+const SVCS=[['URGENTE','Urgente',1,1],['URGENTE/KG','Urgente/kg',0,1],['RAPIDO','Rápido',1,1],['RAPIDO/KG','Rápido/kg',0,1],['ECONOMICO','Econômico',1,1],['CHEGOL','CheGol',0,0],['CHEGOLMINI','CheGol Mini',0,0],['GCE','E-Gollog',0,0],['ECG','E-Gollog por grama',0,0]];
 const HINT={CHEGOL:'Só cota se o volume couber na embalagem CheGol (até 35 × 30 × 10 cm).',CHEGOLMINI:'Só cota para volumes que caibam na embalagem CheGol Mini.'};
 const NAME=Object.fromEntries(SVCS.map(s=>[s[0],s[1]]));
 const $=id=>document.getElementById(id);
@@ -162,7 +162,7 @@ const numDim=v=>parseFloat(String(v).replace(',','.'))||0;
 const cep=v=>String(v).replace(/\D/g,'');
 const fmtCep=v=>{const c=cep(v);return c.length===8?c.slice(0,5)+'-'+c.slice(5):v};
 
-const svcRow=([c,n,on])=>`<div class="srow"><label><input type="checkbox" class="svc-on" value="${c}" ${on?'checked':''}>${n}</label><div class="pct"><input class="disc" data-c="${c}" inputmode="decimal" placeholder="0" aria-label="Desconto ${n} em %"><span>%</span></div></div>`;
+const svcRow=([c,n,on])=>`<div class="srow${on?' on1':''}"><label><input type="checkbox" class="svc-on" value="${c}" ${on?'checked':''}>${n}</label><div class="pct"><input class="disc" data-c="${c}" inputmode="decimal" placeholder="0" aria-label="Desconto ${n} em %"><span>%</span></div></div>`;
 $('svcMain').innerHTML=SVCS.filter(s=>s[3]).map(svcRow).join('');
 $('svcOther').innerHTML=SVCS.filter(s=>!s[3]).map(svcRow).join('');
 const pctOf=c=>{const el=document.querySelector(`.disc[data-c="${c}"]`);const v=num(el?el.value:$('dAll').value);return Math.min(100,Math.max(0,v))};
