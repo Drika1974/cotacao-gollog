@@ -157,7 +157,14 @@ const fmtCep=v=>{const c=cep(v);return c.length===8?c.slice(0,5)+'-'+c.slice(5):
 
 $('svcs').innerHTML=SVCS.map(([c,n,on])=>`<div class="srow"><label><input type="checkbox" class="svc-on" value="${c}" ${on?'checked':''}>${n}</label><div class="pct"><input class="disc" data-c="${c}" inputmode="decimal" placeholder="0" aria-label="Desconto ${n} em %"><span>%</span></div></div>`).join('');
 const pctOf=c=>{const el=document.querySelector(`.disc[data-c="${c}"]`);const v=num(el?el.value:$('dAll').value);return Math.min(100,Math.max(0,v))};
-const priced=q=>{const p=pctOf(q.serviceCode),desc=Math.round(q.freightValue*p)/100;return{...q,pct:p,desc,final:Math.round((q.totalValue-desc)*100)/100}};
+const TX_KG=0.5; // nova taxa de transferência: R$ 0,50 por kg cobrado, arredondado para cima
+const isTxtf=c=>/TXTF|transfer[êe]ncia/i.test(c.description||'');
+const priced=q=>{
+  const p=pctOf(q.serviceCode),desc=Math.round(q.freightValue*p)/100;
+  const old=(q.charges||[]).filter(isTxtf).reduce((s,c)=>s+c.value,0);
+  const kg=Math.ceil(Number(q.totalChargeableWeight)-1e-9);
+  const tx=old?Math.round(kg*TX_KG*100)/100:0;
+  return{...q,pct:p,desc,txOld:old,txKg:kg,txNew:tx,final:Math.round((q.totalValue-desc-old+tx)*100)/100}};
 $('dApply').onclick=()=>{document.querySelectorAll('.disc').forEach(i=>i.value=$('dAll').value);redraw()};
 $('dClear').onclick=()=>{$('dAll').value='';document.querySelectorAll('.disc').forEach(i=>i.value='');redraw()};
 document.querySelectorAll('.disc').forEach(i=>i.addEventListener('input',redraw));
@@ -251,9 +258,9 @@ function render(res,vols,o,d,keep){
     h+='<div class="grid">'+ok.map((q,i)=>`<div class="res ${i===0?'best':''}">${i===0?'<span class="tag">Mais barato</span>':''}
       <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(q.serviceCode)}" ${prevPick.has(q.serviceCode)?'checked':''}> Enviar ao cliente</label>
       <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>
-      <div class="tot">${brl(q.final)}${q.desc?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
+      <div class="tot">${brl(q.final)}${q.final!==q.totalValue?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
       <div class="pz">${esc(q.timeToDelivery)} dias úteis${q.agreementInfo?' · acordo: '+esc(q.agreementInfo):''}</div>
-      <table><tr><td>Frete</td><td>${brl(q.freightValue)}</td></tr>${q.desc?`<tr class="dsc"><td>Desconto ${q.pct.toLocaleString('pt-BR')}% no frete</td><td>− ${brl(q.desc)}</td></tr>`:''}${(q.charges||[]).map(c=>`<tr><td>${esc(c.description)}</td><td>${brl(c.value)}</td></tr>`).join('')}</table>
+      <table><tr><td>Frete</td><td>${brl(q.freightValue)}</td></tr>${q.desc?`<tr class="dsc"><td>Desconto ${q.pct.toLocaleString('pt-BR')}% no frete</td><td>− ${brl(q.desc)}</td></tr>`:''}${(q.charges||[]).map(c=>`<tr><td>${esc(c.description)}</td><td>${brl(c.value)}</td></tr>`+(isTxtf(c)?`<tr class="dsc"><td>Desconto 100% na taxa de transferência</td><td>− ${brl(c.value)}</td></tr>`:'')).join('')}${q.txOld?`<tr><td>Taxa de transferência (${q.txKg} kg × R$ 0,50)</td><td>${brl(q.txNew)}</td></tr>`:''}</table>
     </div>`).join('')+'</div>';
     h+=`<div class="sec msg"><h2>Mensagem para o cliente</h2>
       <div class="msgrow">
