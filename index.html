@@ -107,7 +107,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
   <div class="two">
     <div class="sec">
       <h2>2. Volumes</h2>
-      <div class="vol head"><span>Qtd</span><span>Peso (kg) *</span><span>Comp. (cm) *</span><span>Larg. (cm) *</span><span>Alt. (cm) *</span><span></span></div>
+      <div class="vol head"><span>Qtd</span><span>Peso total (kg) *</span><span>Comp. (cm) *</span><span>Larg. (cm) *</span><span>Alt. (cm) *</span><span></span></div>
       <div id="vols"></div>
       <button type="button" class="lnk" id="add">+ adicionar volume</button>
     </div>
@@ -167,7 +167,7 @@ function redraw(){if(state)render(...state,true)}
 
 function volRow(v={q:'',p:'',c:'',l:'',a:''}){
   const d=document.createElement('div');d.className='vol';
-  d.innerHTML=`<input aria-label="Quantidade" inputmode="numeric" placeholder="1" value="${esc(v.q)}"><input aria-label="Peso kg" inputmode="decimal" value="${esc(v.p)}"><input aria-label="Comprimento" inputmode="decimal" value="${esc(v.c)}"><input aria-label="Largura" inputmode="decimal" value="${esc(v.l)}"><input aria-label="Altura" inputmode="decimal" value="${esc(v.a)}"><button type="button" class="x" aria-label="Remover volume">×</button>`;
+  d.innerHTML=`<input aria-label="Quantidade" inputmode="numeric" placeholder="1" value="${esc(v.q)}"><input aria-label="Peso total kg" inputmode="decimal" value="${esc(v.p)}"><input aria-label="Comprimento" inputmode="decimal" value="${esc(v.c)}"><input aria-label="Largura" inputmode="decimal" value="${esc(v.l)}"><input aria-label="Altura" inputmode="decimal" value="${esc(v.a)}"><button type="button" class="x" aria-label="Remover volume">×</button>`;
   d.querySelector('.x').onclick=()=>{if($('vols').children.length>1)d.remove()};
   $('vols').appendChild(d);
 }
@@ -216,7 +216,7 @@ $('f').addEventListener('submit',async e=>{
   const o=cep($('o').value),d=cep($('d').value);
   if(o.length!==8||d.length!==8){$('out').className='empty';$('out').textContent='Confira os CEPs: precisam ter 8 dígitos.';return}
   const vols=readVols();
-  const volumes=vols.map(v=>({pieces:Math.max(1,parseInt(v.q)||1),weight:num(v.p)*Math.max(1,parseInt(v.q)||1),lenght:numDim(v.c),width:numDim(v.l),height:numDim(v.a)}));
+  const volumes=vols.map(v=>({pieces:Math.max(1,parseInt(v.q)||1),weight:numDim(v.p),lenght:numDim(v.c),width:numDim(v.l),height:numDim(v.a)}));
   if(volumes.some(v=>!v.weight||!v.lenght||!v.width||!v.height)){$('out').className='empty';$('out').textContent='Preencha peso e as três medidas de cada volume.';return}
   const prods=[...document.querySelectorAll('#svcs .svc-on:checked')].map(i=>i.value);
   $('extra').value.split(',').map(s=>s.trim().toUpperCase()).filter(s=>s&&!prods.includes(s)).forEach(s=>prods.push(s));
@@ -273,8 +273,8 @@ function render(res,vols,o,d,keep){
   if(prevTel)$('tel').value=prevTel;
   const fmtN=(v,dec)=>numDim(v).toLocaleString('pt-BR',{maximumFractionDigits:dec});
   const totVol=vols.reduce((s,v)=>s+(parseInt(v.q)||1),0);
-  const totPeso=vols.reduce((s,v)=>s+num(v.p)*(parseInt(v.q)||1),0);
-  const volLines=vols.map((v,k)=>{const q=parseInt(v.q)||1;return `• ${vols.length>1?`Item ${k+1}: `:''}${q} volume${q>1?'s':''} de ${fmtN(v.c,1)} × ${fmtN(v.l,1)} × ${fmtN(v.a,1)} cm (C × L × A), ${fmtN(v.p,3)} kg${q>1?' cada':''}`}).join('\n');
+  const totPeso=vols.reduce((s,v)=>s+numDim(v.p),0);
+  const volLines=vols.map((v,k)=>{const q=parseInt(v.q)||1;return `• ${vols.length>1?`Item ${k+1}: `:''}${q} volume${q>1?'s':''} de ${fmtN(v.c,1)} × ${fmtN(v.l,1)} × ${fmtN(v.a,1)} cm (C × L × A), ${q>1?'peso total ':''}${fmtN(v.p,3)} kg`}).join('\n');
   const segTxt={'1':'Seguro Gollog','0':'Seguro próprio do cliente','2':'Sem seguro'}[$('seg').value];
   const vdv=num($('vd').value);
   const extras=[
