@@ -55,6 +55,7 @@ textarea{width:100%;font:15px/1.5 Ubuntu,sans-serif;padding:10px 12px;border:1px
 .srow .pct{width:96px}.srow .pct input{min-height:38px;padding-top:6px;padding-bottom:6px}
 .old{font-size:15px;color:var(--mute);text-decoration:line-through;margin-left:6px;font-weight:400}
 .dsc td{color:var(--ok);font-weight:500}
+.dest{font-size:13px;color:var(--mute);margin-top:2px}.dest b{color:var(--ink);font-weight:500}
 .vol.head{font-size:12px;color:var(--mute);margin-bottom:2px}
 .rh{font-size:20px;color:var(--ink);font-weight:700;margin:8px 0 12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
@@ -253,20 +254,23 @@ $('f').addEventListener('submit',async e=>{
 function render(res,vols,o,d,keep){
   state=[res,vols,o,d];
   const prevPick=new Set(keep?[...document.querySelectorAll('.pick:checked')].map(c=>c.dataset.c):[]);
+  const keyOf=q=>q.serviceCode+'@'+q.destinationPointCode;
+  const retira=$('ent').value!=='1';
+  const destLbl=q=>`${q.destinationPointCode} · ${String(q.destinationPointDescription||'').replace(/^\w+\s*-\s*/,'')}`;
   const prevTel=keep&&$('tel')?$('tel').value:'';
   const ok=[];res.forEach(r=>(r.list||[]).forEach(q=>ok.push(priced(q))));
-  ok.sort((a,b)=>a.final-b.final);last=ok;
+  ok.sort((a,b)=>a.final-b.final||a.timeToDelivery-b.timeToDelivery);last=ok;
   const fails=res.filter(r=>r.error);
   const q0=ok[0];
   const pesoReal=q0?q0.volumes.reduce((s,v)=>s+v.totalWeight,0):0;
-  let h=`<div class="sum"><span>De <b>${esc(fmtCep(o))}</b></span><span>Para <b>${esc(fmtCep(d))}${q0?' · '+esc(q0.destinationPointCode):''}</b></span>`;
+  let h=`<div class="sum"><span>De <b>${esc(fmtCep(o))}</b></span><span>Para <b>${esc(fmtCep(d))}${q0&&!retira?' · '+esc(q0.destinationPointCode):''}</b></span>`;
   if(q0)h+=`<span>Peso real <b>${pesoReal.toLocaleString('pt-BR')} kg</b></span><span>Peso cobrado <b>${Number(q0.totalChargeableWeight).toLocaleString('pt-BR')} kg</b></span>`;
   h+='</div>';
   if(ok.length){
     h+='<p class="base" style="margin:0 0 12px">Marque <b>Enviar ao cliente</b> nos serviços que vão na mensagem.</p>';
     h+='<div class="grid">'+ok.map((q,i)=>`<div class="res ${i===0?'best':''}">${i===0?'<span class="tag">Mais barato</span>':''}
-      <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(q.serviceCode)}" ${prevPick.has(q.serviceCode)?'checked':''}> Enviar ao cliente</label>
-      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>
+      <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(keyOf(q))}" ${prevPick.has(keyOf(q))?'checked':''}> Enviar ao cliente</label>
+      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>${retira?`<div class="dest">Retirada em <b>${esc(destLbl(q))}</b></div>`:''}
       <div class="tot">${brl(q.final)}${q.final!==q.totalValue?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
       <div class="pz">${esc(q.timeToDelivery)} dias úteis${q.agreementInfo?' · acordo: '+esc(q.agreementInfo):''}</div>
       <table><tr><td>Frete</td><td>${brl(q.freightValue)}</td></tr>${q.desc?`<tr class="dsc"><td>Desconto ${q.pct.toLocaleString('pt-BR')}% no frete</td><td>− ${brl(q.desc)}</td></tr>`:''}${(q.charges||[]).map(c=>`<tr><td>${esc(c.description)}</td><td>${brl(c.value)}</td></tr>`+(isTxtf(c)?`<tr class="dsc"><td>Desconto 100% na taxa de transferência</td><td>− ${brl(c.value)}</td></tr>`:'')).join('')}${q.txOld?`<tr><td>Taxa de transferência (${q.txKg} kg × R$ 0,50)</td><td>${brl(q.txNew)}</td></tr>`:''}</table>
@@ -311,7 +315,7 @@ function render(res,vols,o,d,keep){
     if(!sel.length){$('txt').value='';$('msgHint').className='hint bad';$('msgHint').textContent='Marque pelo menos um serviço para montar a mensagem.';updWa();return}
     $('msgHint').className='hint';$('msgHint').textContent=`${sel.length} serviço${sel.length>1?'s':''} na mensagem.`;
     $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n`+
-      sel.map(q=>`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`).join('\n')+
+      sel.map(q=>`✅ *${NAME[q.serviceCode]||q.serviceDescription}*${retira?` (retirada em ${destLbl(q)})`:''}: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`).join('\n')+
       `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`;
     updWa();
   };
