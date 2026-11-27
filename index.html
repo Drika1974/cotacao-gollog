@@ -296,7 +296,7 @@ function render(res,vols,o,d,keep){
     $('msgHint').className='hint';$('msgHint').textContent=`${sel.length} serviço${sel.length>1?'s':''} na mensagem.`;
     $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n`+
       sel.map(q=>`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`).join('\n')+
-      `\n\n_O prazo começa a contar a partir da ${$('col').value==='1'?'coleta':'postagem da carga na loja'}. Os valores podem sofrer alterações sem prévio aviso, devido a momentos de alta demanda._`;
+      `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`;
     updWa();
   };
   const updWa=()=>{
