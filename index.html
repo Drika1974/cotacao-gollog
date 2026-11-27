@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cotador Gollog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: balcão de loja — direto, rápido, números grandes
+   IDEA: etiqueta de despacho / ticket de balcão Gollog
+   PICTURE: o resultado — cartões de serviço com o total grande
+   COLOUR: laranja Gollog, marrom-café do site, branco
+   TYPE: Ubuntu (próximo da letra do site) LAYOUT: campos todos à vista em seções numeradas; cotações embaixo */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3f0,#17120f);--card:light-dark(#fff,#221a16);--ink:light-dark(#2a211c,#f3ece6);--mute:light-dark(#7a6c63,#a8988d);--line:light-dark(#e6ddd6,#3a2e27);--or:#f15a22;--brown:#4a3b33;--ok:#1f8a4c;--err:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Ubuntu,system-ui,sans-serif}
+header{background:var(--brown);color:#fff;padding:18px max(4vw,16px);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header b{font-size:26px;letter-spacing:-.5px}header b span{color:var(--or)}
+header small{opacity:.75}
+main{padding:20px max(4vw,16px) 40px;max-width:1280px;margin:auto;display:grid;gap:16px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+form{display:grid;gap:16px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.g4,.g2{grid-template-columns:minmax(0,1fr)}}
+h2 small{font-weight:400}
+.cep{font-size:20px;letter-spacing:2px;font-variant-numeric:tabular-nums}
+.cep::placeholder{letter-spacing:3px}
+.cep.okc{border-color:var(--ok)}.cep.badc{border-color:var(--or)}
+.hint{font-size:12px;color:var(--mute);margin-top:4px;min-height:18px}.hint.ok{color:var(--ok)}.hint.bad{color:var(--or)}
+.send{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--ink);font-size:14px;font-weight:500;cursor:pointer;background:var(--bg);border-radius:8px;padding:8px 10px;width:fit-content}
+.send input{width:18px;height:18px;min-height:0;accent-color:var(--or)}
+.res.on{box-shadow:0 0 0 3px light-dark(#fde3d6,#5a2a14);border-color:var(--or)}
+.msg{margin-top:16px}.msgrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){.msgrow{grid-template-columns:minmax(0,1fr)}}
+textarea{width:100%;font:15px/1.5 Ubuntu,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.side{display:flex;flex-direction:column;gap:8px}.side .copy{width:100%}
+.wa{display:block;text-align:center;background:#1fa855;color:#fff;text-decoration:none;border-radius:8px;padding:11px;font-weight:700;min-height:44px}
+.wa.off{opacity:.45}
+.all{margin-bottom:12px}.allrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pct{position:relative;width:110px}.pct input{padding-right:28px;text-align:right}.pct span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+.ghost{background:none;border:1px solid var(--or);color:var(--or);border-radius:8px;padding:10px 14px;font:500 14px Ubuntu,sans-serif;cursor:pointer;min-height:44px}
+.svcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 12px}
+.srow label{margin:0;display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;cursor:pointer}
+.srow label input{width:18px;height:18px;min-height:0;accent-color:var(--or)}
+.srow .pct{width:96px}.srow .pct input{min-height:38px;padding-top:6px;padding-bottom:6px}
+.old{font-size:15px;color:var(--mute);text-decoration:line-through;margin-left:6px;font-weight:400}
+.dsc td{color:var(--ok);font-weight:500}
+.vol.head{font-size:12px;color:var(--mute);margin-bottom:2px}
+.rh{font-size:20px;color:var(--ink);font-weight:700;margin:8px 0 12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+h2{font-size:16px;margin:0 0 8px;color:var(--ink);font-weight:700}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input,select{width:100%;font:16px Ubuntu,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--or);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vol{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr)) 36px;gap:6px;align-items:end;margin-bottom:6px}
+.vol input{padding:8px;font-size:15px}
+.vol .x{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer;min-height:40px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{margin:0;display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 12px;color:var(--ink);font-size:14px;cursor:pointer}
+.chips input{width:auto;min-height:0}
+button.main{width:100%;max-width:360px;display:block;margin-top:16px;background:var(--or);color:#fff;border:0;border-radius:10px;font:700 17px Ubuntu,sans-serif;padding:14px;cursor:pointer}
+button.main:disabled{opacity:.6}
+button.lnk{background:none;border:0;color:var(--or);font:500 14px Ubuntu,sans-serif;cursor:pointer;padding:6px 0}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mute);font-size:14px}
+.warn{background:light-dark(#fff4e5,#3a2a12);border-left:4px solid var(--or);padding:10px 12px;border-radius:6px;font-size:14px;margin-top:10px}
+.sum{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);margin-bottom:14px}
+.sum b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;position:relative}
+.res.best{border:2px solid var(--or)}
+.tag{position:absolute;top:-11px;right:14px;background:var(--or);color:#fff;font-size:12px;padding:2px 10px;border-radius:99px}
+.svc{font-weight:700;font-size:17px}.base{font-size:13px;color:var(--mute)}
+.tot{font-size:34px;font-weight:700;color:var(--or);margin:6px 0 0;white-space:nowrap}
+.pz{font-size:14px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border-top:1px dashed var(--line)}td:last-child{text-align:right;white-space:nowrap}
+.fail{font-size:13px;color:var(--mute);border:1px dashed var(--line);border-radius:10px;padding:10px 12px}
+.fail b{color:var(--ink)}
+.empty{color:var(--mute);text-align:center;padding:60px 10px}
+.bar{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.copy{background:var(--brown);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:500 14px Ubuntu,sans-serif;cursor:pointer;min-height:44px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-3px}
+@keyframes s{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><b>GOL<span>LOG</span> · Cotador</b><small>API Nexlog · produção</small></header>
+<main>
+<form id="f">
+  <div class="sec">
+    <h2>1. Origem e destino</h2>
+    <div class="g4">
+      <div><label for="o">CEP de origem *</label><input id="o" class="cep" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="_____-___" required><div class="hint" id="o-h"></div></div>
+      <div><label for="d">CEP de destino *</label><input id="d" class="cep" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="_____-___" required><div class="hint" id="d-h"></div></div>
+      <div><label for="ent">Entrega</label><select id="ent"><option value="1">No endereço do destinatário</option><option value="0">Retirar no ponto Gollog</option></select></div>
+      <div><label for="col">Coleta</label><select id="col"><option value="0">Cliente leva na loja</option><option value="1">Coletar no endereço</option></select></div>
+    </div>
+    <div id="spWarn"></div>
+  </div>
+
+  <div class="two">
+    <div class="sec">
+      <h2>2. Volumes</h2>
+      <div class="vol head"><span>Qtd</span><span>Peso (kg) *</span><span>Comp. (cm) *</span><span>Larg. (cm) *</span><span>Alt. (cm) *</span><span></span></div>
+      <div id="vols"></div>
+      <button type="button" class="lnk" id="add">+ adicionar volume</button>
+    </div>
+    <div class="sec">
+      <h2>3. Valor e acordo do cliente <small>(opcional)</small></h2>
+      <div class="g2">
+        <div><label for="vd">Valor da mercadoria (R$)</label><input id="vd" inputmode="decimal" placeholder="0,00"><div class="hint" id="vd-h"></div></div>
+        <div><label for="seg">Seguro</label><select id="seg"><option value="">Não informar</option><option value="1" selected>Seguro Gollog</option><option value="0">Seguro do cliente</option><option value="2">Sem seguro</option></select></div>
+        <div><label for="doc">CNPJ/CPF do cliente</label><input id="doc" inputmode="numeric" placeholder="Para aplicar acordo"></div>
+        <div><label for="tok">Token do cliente</label><input id="tok" placeholder="Fornecido pela Gollog"></div>
+        <div><label for="ac">Código do acordo</label><input id="ac" placeholder="Opcional"></div>
+        <div><label for="extra">Outro código de serviço</label><input id="extra" placeholder="Ex.: MELI, AMZ"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>4. Serviços e descontos <small>(desconto aplicado só sobre o frete)</small></h2>
+    <div class="all">
+      <label for="dAll">Mesmo desconto para todos</label>
+      <div class="allrow"><div class="pct"><input id="dAll" inputmode="decimal" placeholder="0"><span>%</span></div><button type="button" class="ghost" id="dApply">Aplicar a todos</button><button type="button" class="lnk" id="dClear">Zerar descontos</button></div>
+    </div>
+    <div class="svcgrid" id="svcs"></div>
+    <button class="main" id="go">Cotar frete</button>
+  </div>
+</form>
+
+<section id="resSec">
+  <h2 class="rh">Cotação</h2>
+  <div id="out" class="empty">Preencha o CEP de destino e os volumes e clique em <b>Cotar frete</b>.</div>
+</section>
+</main>
+
+<script>
+{
+const API='https://api-golcargo.nexlog.com/api', KEY='G3', BASE='VNH';
+const SVCS=[['RAPIDO/KG','Rápido/kg',1],['URGENTE/KG','Urgente/kg',1],['ECONOMICO','Econômico',1],['RAPIDO','Rápido',1],['URGENTE','Urgente',1],['GCE','E-Gollog',0],['ECG','E-Gollog por grama',0],['SAUDE','Saúde',0],['MODA','Moda',0],['CHEGOL','CheGol',1],['CHEGOLMINI','CheGol Mini',1]];
+const HINT={CHEGOL:'Só cota se o volume couber na embalagem CheGol (até 35 × 30 × 10 cm).',CHEGOLMINI:'Só cota para volumes que caibam na embalagem CheGol Mini.'};
+const NAME=Object.fromEntries(SVCS.map(s=>[s[0],s[1]]));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.'))||0;
+const numDim=v=>parseFloat(String(v).replace(',','.'))||0;
+const cep=v=>String(v).replace(/\D/g,'');
+const fmtCep=v=>{const c=cep(v);return c.length===8?c.slice(0,5)+'-'+c.slice(5):v};
+
+$('svcs').innerHTML=SVCS.map(([c,n,on])=>`<div class="srow"><label><input type="checkbox" class="svc-on" value="${c}" ${on?'checked':''}>${n}</label><div class="pct"><input class="disc" data-c="${c}" inputmode="decimal" placeholder="0" aria-label="Desconto ${n} em %"><span>%</span></div></div>`).join('');
+const pctOf=c=>{const el=document.querySelector(`.disc[data-c="${c}"]`);const v=num(el?el.value:$('dAll').value);return Math.min(100,Math.max(0,v))};
+const priced=q=>{const p=pctOf(q.serviceCode),desc=Math.round(q.freightValue*p)/100;return{...q,pct:p,desc,final:Math.round((q.totalValue-desc)*100)/100}};
+$('dApply').onclick=()=>{document.querySelectorAll('.disc').forEach(i=>i.value=$('dAll').value);redraw()};
+$('dClear').onclick=()=>{$('dAll').value='';document.querySelectorAll('.disc').forEach(i=>i.value='');redraw()};
+document.querySelectorAll('.disc').forEach(i=>i.addEventListener('input',redraw));
+$('dAll').addEventListener('input',redraw);
+let state=null;
+function redraw(){if(state)render(...state,true)}
+
+function volRow(v={q:'',p:'',c:'',l:'',a:''}){
+  const d=document.createElement('div');d.className='vol';
+  d.innerHTML=`<input aria-label="Quantidade" inputmode="numeric" placeholder="1" value="${esc(v.q)}"><input aria-label="Peso kg" inputmode="decimal" value="${esc(v.p)}"><input aria-label="Comprimento" inputmode="decimal" value="${esc(v.c)}"><input aria-label="Largura" inputmode="decimal" value="${esc(v.l)}"><input aria-label="Altura" inputmode="decimal" value="${esc(v.a)}"><button type="button" class="x" aria-label="Remover volume">×</button>`;
+  d.querySelector('.x').onclick=()=>{if($('vols').children.length>1)d.remove()};
+  $('vols').appendChild(d);
+}
+volRow();
+$('add').onclick=()=>volRow();
+
+function checkSP(){
+  const c=+cep($('d').value).slice(0,5);
+  $('spWarn').innerHTML=(cep($('d').value).length===8&&c>=1000&&c<=19999)?'<div class="warn">Destino em São Paulo — a loja não transporta para SP.</div>':'';
+}
+$('d').addEventListener('input',checkSP);
+function vdHint(){const sem=$('seg').value==='1'&&!num($('vd').value);$('vd-h').className='hint'+(sem?' bad':'');$('vd-h').textContent=sem?'Informe o valor para calcular o seguro Gollog':'';}
+$('vd').addEventListener('input',vdHint);$('seg').addEventListener('change',vdHint);vdHint();
+function maskCep(el){
+  const raw=cep(el.value),c=raw.slice(0,8),extra=raw.length-8;
+  el.value=c.length>5?c.slice(0,5)+'-'+c.slice(5):c;
+  const h=$(el.id+'-h'),n=c.length,good=n===8&&extra<=0;
+  el.classList.toggle('okc',good);el.classList.toggle('badc',!good&&n>0);
+  h.className='hint'+(good?' ok':n?' bad':'');
+  h.textContent=extra>0?(extra>1?`Sobraram ${extra} números`:`Sobrou 1 número`)+" — o CEP tem só 8. Confira.":good?'CEP completo':n?`Faltam ${8-n} número${8-n>1?'s':''}`:'8 números no formato 00000-000';
+}
+for(const id of ['o','d']){const el=$(id);
+  el.addEventListener('input',()=>{maskCep(el);if(id==='d')checkSP()});
+  el.addEventListener('paste',e=>{e.preventDefault();el.value=(e.clipboardData.getData('text')||'');maskCep(el);if(id==='d')checkSP()});
+  maskCep(el);}
+
+function readVols(){
+  return [...$('vols').children].map(r=>{const i=r.querySelectorAll('input');return{q:i[0].value,p:i[1].value,c:i[2].value,l:i[3].value,a:i[4].value}});
+}
+
+async function quote(product,body){
+  try{
+    const r=await fetch(API+'/sales/transportorder/quotation',{method:'POST',headers:{'Content-Type':'application/json',companyKey:KEY,language:'pt-BR'},body:JSON.stringify({...body,products:[product]})});
+    const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){j=t}
+    if(!r.ok)return{product,error:typeof j==='string'?j:(j.message||JSON.stringify(j))};
+    const all=Array.isArray(j)?j:[j];
+    const list=all.filter(q=>q.originPointCode===BASE);
+    if(!list.length)return{product,error:all.length?`Sem cotação saindo da base ${BASE} (só de ${[...new Set(all.map(q=>q.originPointCode))].join(', ')}).`:'Sem cotação.'};
+    return{product,list};
+  }catch(e){return{product,error:'Sem conexão com a API ('+e.message+')'}}
+}
+
+let last=[];
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const o=cep($('o').value),d=cep($('d').value);
+  if(o.length!==8||d.length!==8){$('out').className='empty';$('out').textContent='Confira os CEPs: precisam ter 8 dígitos.';return}
+  const vols=readVols();
+  const volumes=vols.map(v=>({pieces:Math.max(1,parseInt(v.q)||1),weight:num(v.p)*Math.max(1,parseInt(v.q)||1),lenght:numDim(v.c),width:numDim(v.l),height:numDim(v.a)}));
+  if(volumes.some(v=>!v.weight||!v.lenght||!v.width||!v.height)){$('out').className='empty';$('out').textContent='Preencha peso e as três medidas de cada volume.';return}
+  const prods=[...document.querySelectorAll('#svcs .svc-on:checked')].map(i=>i.value);
+  $('extra').value.split(',').map(s=>s.trim().toUpperCase()).filter(s=>s&&!prods.includes(s)).forEach(s=>prods.push(s));
+  if(!prods.length){$('out').className='empty';$('out').textContent='Escolha pelo menos um serviço.';return}
+  const body={originPostalCode:o,destinationPostalCode:d,toDelivery:$('ent').value==='1',toCollect:$('col').value==='1',volumes};
+  const vd=num($('vd').value);if(vd)body.declaredValue=Math.round(vd);
+  if($('seg').value!=='')body.insuranceType=+$('seg').value;
+  if(cep($('doc').value))body.customerDocument=cep($('doc').value);
+  if($('tok').value.trim())body.customerToken=$('tok').value.trim();
+  if($('ac').value.trim())body.agreementCode=$('ac').value.trim();
+  $('go').disabled=true;$('go').innerHTML='<span class="spin"></span> Cotando…';
+  const res=await Promise.all(prods.map(p=>quote(p,body)));
+  $('go').disabled=false;$('go').textContent='Cotar frete';
+  render(res,vols,o,d);
+  $('resSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+});
+
+function render(res,vols,o,d,keep){
+  state=[res,vols,o,d];
+  const prevPick=new Set(keep?[...document.querySelectorAll('.pick:checked')].map(c=>c.dataset.c):[]);
+  const prevTel=keep&&$('tel')?$('tel').value:'';
+  const ok=[];res.forEach(r=>(r.list||[]).forEach(q=>ok.push(priced(q))));
+  ok.sort((a,b)=>a.final-b.final);last=ok;
+  const fails=res.filter(r=>r.error);
+  const q0=ok[0];
+  const pesoReal=q0?q0.volumes.reduce((s,v)=>s+v.totalWeight,0):0;
+  let h=`<div class="sum"><span>De <b>${esc(fmtCep(o))}</b></span><span>Para <b>${esc(fmtCep(d))}${q0?' · '+esc(q0.destinationPointCode):''}</b></span>`;
+  if(q0)h+=`<span>Peso real <b>${pesoReal.toLocaleString('pt-BR')} kg</b></span><span>Peso cobrado <b>${Number(q0.totalChargeableWeight).toLocaleString('pt-BR')} kg</b></span>`;
+  h+='</div>';
+  if(ok.length){
+    h+='<p class="base" style="margin:0 0 12px">Marque <b>Enviar ao cliente</b> nos serviços que vão na mensagem.</p>';
+    h+='<div class="grid">'+ok.map((q,i)=>`<div class="res ${i===0?'best':''}">${i===0?'<span class="tag">Mais barato</span>':''}
+      <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(q.serviceCode)}" ${prevPick.has(q.serviceCode)?'checked':''}> Enviar ao cliente</label>
+      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>
+      <div class="tot">${brl(q.final)}${q.desc?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
+      <div class="pz">${esc(q.timeToDelivery)} dias úteis${q.agreementInfo?' · acordo: '+esc(q.agreementInfo):''}</div>
+      <table><tr><td>Frete</td><td>${brl(q.freightValue)}</td></tr>${q.desc?`<tr class="dsc"><td>Desconto ${q.pct.toLocaleString('pt-BR')}% no frete</td><td>− ${brl(q.desc)}</td></tr>`:''}${(q.charges||[]).map(c=>`<tr><td>${esc(c.description)}</td><td>${brl(c.value)}</td></tr>`).join('')}</table>
+    </div>`).join('')+'</div>';
+    h+=`<div class="sec msg"><h2>Mensagem para o cliente</h2>
+      <div class="msgrow">
+        <div><label for="txt">Texto (pode editar antes de enviar)</label><textarea id="txt" rows="9"></textarea></div>
+        <div class="side">
+          <label for="tel">WhatsApp do cliente (com DDD)</label><input id="tel" inputmode="tel" placeholder="(19) 99999-9999">
+          <a id="wa" class="wa off" href="#" target="_blank" rel="noopener">Abrir no WhatsApp</a>
+          <button class="copy" id="cp" type="button">Copiar mensagem</button>
+          <div class="hint" id="msgHint"></div>
+        </div>
+      </div></div>`;
+  }else h+='<div class="empty" style="padding:30px">Nenhum serviço retornou preço para esta cotação.</div>';
+  if(fails.length)h+='<h2 style="margin-top:18px">Sem cotação</h2><div class="grid">'+fails.map(f=>`<div class="fail"><b>${esc(NAME[f.product]||f.product)}</b><br>${esc(f.error.replace(/\\n|\n/g,' ').slice(0,220))}${HINT[f.product]?'<br><i>'+esc(HINT[f.product])+'</i>':''}</div>`).join('')+'</div>';
+  h+='<p class="base" style="margin-top:14px">Valores da API da Gollog no momento da consulta. O prazo conta a partir da entrega da carga no ponto Gollog.</p>';
+  $('out').className='';$('out').innerHTML=h;
+  if(!ok.length)return;
+  if(prevTel)$('tel').value=prevTel;
+  const fmtN=(v,dec)=>numDim(v).toLocaleString('pt-BR',{maximumFractionDigits:dec});
+  const totVol=vols.reduce((s,v)=>s+(parseInt(v.q)||1),0);
+  const totPeso=vols.reduce((s,v)=>s+num(v.p)*(parseInt(v.q)||1),0);
+  const volLines=vols.map((v,k)=>{const q=parseInt(v.q)||1;return `• ${vols.length>1?`Item ${k+1}: `:''}${q} volume${q>1?'s':''} de ${fmtN(v.c,1)} × ${fmtN(v.l,1)} × ${fmtN(v.a,1)} cm (C × L × A), ${fmtN(v.p,3)} kg${q>1?' cada':''}`}).join('\n');
+  const segTxt={'1':'Seguro Gollog','0':'Seguro próprio do cliente','2':'Sem seguro'}[$('seg').value];
+  const vdv=num($('vd').value);
+  const extras=[
+    vdv?`💰 Valor declarado da mercadoria: ${brl(vdv)}`:'',
+    segTxt?`🛡️ Seguro: ${segTxt}`:''
+  ].filter(Boolean).join('\n');
+  const dados=`*Dados da carga*\n`+
+    `📍 Origem: CEP ${fmtCep(o)}\n`+
+    `📍 Destino: CEP ${fmtCep(d)}\n`+
+    `🚚 Entrega: ${$('ent').value==='1'?'no endereço do destinatário':'retirada no ponto Gollog de destino'}\n`+
+    `📥 Coleta: ${$('col').value==='1'?'coleta no endereço do remetente':'postagem na nossa loja'}\n`+
+    `📦 Volumes:\n${volLines}\n`+
+    `⚖️ Total: ${totVol} volume${totVol>1?'s':''}, ${totPeso.toLocaleString('pt-BR',{maximumFractionDigits:3})} kg`+
+    (extras?'\n'+extras:'');
+  const build=()=>{
+    const sel=[...document.querySelectorAll('.pick:checked')].map(c=>ok[+c.dataset.i]);
+    document.querySelectorAll('.res').forEach((r,i)=>r.classList.toggle('on',document.querySelectorAll('.pick')[i].checked));
+    if(!sel.length){$('txt').value='';$('msgHint').className='hint bad';$('msgHint').textContent='Marque pelo menos um serviço para montar a mensagem.';updWa();return}
+    $('msgHint').className='hint';$('msgHint').textContent=`${sel.length} serviço${sel.length>1?'s':''} na mensagem.`;
+    $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n`+
+      sel.map(q=>`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`).join('\n')+
+      `\n\n_O prazo começa a contar a partir da ${$('col').value==='1'?'coleta':'postagem da carga na loja'}. Os valores podem sofrer alterações sem prévio aviso, devido a momentos de alta demanda._`;
+    updWa();
+  };
+  const updWa=()=>{
+    let n=$('tel').value.replace(/\D/g,'');if(n&&!n.startsWith('55'))n='55'+n;
+    const okTel=n.length>=12&&n.length<=13, t=$('txt').value.trim();
+    const a=$('wa');a.classList.toggle('off',!(okTel&&t));
+    a.href=okTel&&t?`https://wa.me/${n}?text=${encodeURIComponent(t)}`:'#';
+  };
+  document.querySelectorAll('.pick').forEach(c=>c.addEventListener('change',build));
+  $('tel').addEventListener('input',updWa);$('txt').addEventListener('input',updWa);
+  $('wa').addEventListener('click',e=>{if($('wa').classList.contains('off')){e.preventDefault();$('msgHint').className='hint bad';$('msgHint').textContent=$('txt').value.trim()?'Digite o WhatsApp do cliente com DDD.':'Marque pelo menos um serviço.'}});
+  $('cp').onclick=async()=>{
+    const cp=$('cp');if(!$('txt').value.trim()){build();return}
+    try{await navigator.clipboard.writeText($('txt').value);cp.textContent='Copiado!'}catch(e){$('txt').select();cp.textContent='Selecionei o texto — use Ctrl+C'}
+    setTimeout(()=>cp.textContent='Copiar mensagem',2500);
+  };
+  build();
+}
+}
+</script>
+</body>
+</html>
