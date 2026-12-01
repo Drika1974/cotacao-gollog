@@ -57,6 +57,10 @@ textarea{width:100%;font:15px/1.5 Ubuntu,sans-serif;padding:10px 12px;border:1px
 .dsc td{color:var(--ok);font-weight:500}
 .dest{font-size:13px;color:var(--mute);margin-top:2px}.dest b{color:var(--ink);font-weight:500}
 .mh{font-size:17px;margin:18px 0 10px}
+.psel{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.psel label{margin:0;display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;cursor:pointer;flex-wrap:wrap}
+.psel label input{width:18px;height:18px;min-height:0;accent-color:var(--or)}
+.sugt{color:var(--ok);font-size:12px}
 .vol.head{font-size:12px;color:var(--mute);margin-bottom:2px}
 .rh{font-size:20px;color:var(--ink);font-weight:700;margin:8px 0 12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
@@ -248,13 +252,36 @@ $('f').addEventListener('submit',async e=>{
   $('go').disabled=true;$('go').innerHTML='<span class="spin"></span> Cotando…';
   const modes=$('ent').value==='ambas'?[true,false]:[$('ent').value==='1'];
   const res=(await Promise.all(modes.flatMap(m=>prods.map(p=>quote(p,{...body,toDelivery:m}).then(r=>{const md=m?'ent':'ret';r.mode=md;(r.list||[]).forEach(q=>q.mode=md);return r})))));
-  if(modes.includes(false)){const codes=new Set();res.forEach(r=>(r.list||[]).forEach(q=>{if(q.mode==='ret')codes.add(q.destinationPointCode)}));await Promise.all([...codes].filter(c=>!(c in POINTS)).map(loadPoint));}
+  if(modes.includes(false)){
+    const sug=new Set();res.forEach(r=>(r.list||[]).forEach(q=>{if(q.mode==='ret'){q.suggested=true;sug.add(q.destinationPointCode)}}));
+    const extra=await extraPoints(d,sug);
+    if(extra.length){
+      const seen=new Set();res.forEach(r=>(r.list||[]).forEach(q=>seen.add(q.mode+q.serviceCode+'@'+q.destinationPointCode)));
+      const more=await Promise.all(extra.flatMap(c=>prods.map(p=>quote(p,{...body,destinationPostalCode:undefined,destinationPointCode:c,toDelivery:false}))));
+      more.forEach(r=>{const l=(r.list||[]).filter(q=>{q.mode='ret';q.suggested=false;const k='ret'+q.serviceCode+'@'+q.destinationPointCode;if(seen.has(k))return false;seen.add(k);return true});if(l.length)res.push({product:r.product,mode:'ret',list:l})});
+    }
+    const codes=new Set();res.forEach(r=>(r.list||[]).forEach(q=>{if(q.mode==='ret')codes.add(q.destinationPointCode)}));
+    RETSEL=new Set(sug.size?sug:codes);
+    await Promise.all([...codes].filter(c=>!(c in POINTS)).map(loadPoint));
+  }
   $('go').disabled=false;$('go').textContent='Cotar frete';
   render(res,vols,o,d);
   $('resSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
 });
 
-const POINTS={};
+const POINTS={};let RETSEL=new Set(),ALLPTS=null;
+async function extraPoints(cepD,sug){
+  try{
+    const H={headers:{companyKey:KEY,language:'pt-BR'}};
+    if(!ALLPTS)ALLPTS=await fetch(API+'/operations/points',H).then(r=>r.json());
+    let city='',uf='';
+    try{const rg=await fetch(API+'/operations/points/postalcoderange?postalCode='+cepD,H).then(r=>r.json());if(rg&&rg[0]){city=rg[0].city;uf=rg[0].state}}catch(e){}
+    if(!city){const s=ALLPTS.find(p=>sug.has(p.code));if(s){city=s.city;uf=s.state}}
+    if(!city)return [];
+    const C=String(city).toUpperCase();
+    return ALLPTS.filter(p=>p.availableForBooking&&String(p.city||'').toUpperCase()===C&&(!uf||p.state===uf)&&!sug.has(p.code)).map(p=>p.code);
+  }catch(e){return []}
+}
 async function loadPoint(code){
   try{const r=await fetch(API+'/operations/points?code='+encodeURIComponent(code),{headers:{companyKey:KEY,language:'pt-BR'}});const j=await r.json();POINTS[code]=Array.isArray(j)&&j[0]?j[0]:null}catch(e){POINTS[code]=null}
 }
@@ -286,7 +313,13 @@ function render(res,vols,o,d,keep){
   if(ok.length){
     h+='<p class="base" style="margin:0 0 12px">Marque <b>Enviar ao cliente</b> nos serviços que vão na mensagem.</p>';
     const modesIn=['ent','ret'].filter(m=>ok.some(q=>q.mode===m));
-    h+=modesIn.map(m=>{const items=ok.map((q,i)=>[q,i]).filter(([q])=>q.mode===m);const best=items[0][1];return `<h3 class="mh">${MODE[m]}</h3><div class="grid">`+items.map(([q,i])=>`<div class="res ${i===best?'best':''}">${i===best?'<span class="tag">Mais barato</span>':''}
+    const retCodes=[...new Set(ok.filter(q=>q.mode==='ret').map(q=>q.destinationPointCode))];
+    const isSug=c=>ok.some(q=>q.mode==='ret'&&q.destinationPointCode===c&&q.suggested);
+    const pLbl=c=>{const p=POINTS[c];return p?`${c} · ${nm(p.name)} – ${tc(p.neighborhood)}`:c};
+    h+=modesIn.map(m=>{const items=ok.map((q,i)=>[q,i]).filter(([q])=>q.mode===m&&(m!=='ret'||RETSEL.has(q.destinationPointCode)));
+      const head=`<h3 class="mh">${MODE[m]}</h3>`+(m==='ret'?`<div class="psel"><div class="gtitle">Pontos de retirada para oferecer ao cliente</div>`+retCodes.map(c=>`<label><input type="checkbox" class="rsel" value="${esc(c)}" ${RETSEL.has(c)?'checked':''}> ${esc(pLbl(c))}${isSug(c)?' <small class="sugt">indicado pela Gollog para este CEP</small>':''}</label>`).join('')+'</div>':'');
+      if(!items.length)return head+'<div class="empty" style="padding:16px">Marque um ponto de retirada acima.</div>';
+      const best=items[0][1];return head+`<div class="grid">`+items.map(([q,i])=>`<div class="res ${i===best?'best':''}">${i===best?'<span class="tag">Mais barato</span>':''}
       <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(keyOf(q))}" ${prevPick.has(keyOf(q))?'checked':''}> Enviar ao cliente</label>
       <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>${q.mode==='ret'?`<div class="dest">Retirada em <b>${esc(destLbl(q))}</b>${POINTS[q.destinationPointCode]?`<br>${esc(addrOf(POINTS[q.destinationPointCode]))}<br>${esc(hours(POINTS[q.destinationPointCode]))}${POINTS[q.destinationPointCode].phoneNumber?' · Tel. '+esc(fmtPhone(POINTS[q.destinationPointCode].phoneNumber)):''}`:''}</div>`:''}
       <div class="tot">${brl(q.final)}${q.final!==q.totalValue?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
@@ -307,6 +340,7 @@ function render(res,vols,o,d,keep){
   if(fails.length)h+='<h2 style="margin-top:18px">Sem cotação</h2><div class="grid">'+fails.map(f=>`<div class="fail"><b>${esc(NAME[f.product]||f.product)}${f.mode==='ret'?' · retirada':f.mode==='ent'?' · entrega':''}</b><br>${esc(f.error.replace(/\\n|\n/g,' ').slice(0,220))}${HINT[f.product]?'<br><i>'+esc(HINT[f.product])+'</i>':''}</div>`).join('')+'</div>';
   h+='<p class="base" style="margin-top:14px">Valores da API da Gollog no momento da consulta. O prazo conta a partir da entrega da carga no ponto Gollog.</p>';
   $('out').className='';$('out').innerHTML=h;
+  document.querySelectorAll('.rsel').forEach(c=>c.addEventListener('change',()=>{c.checked?RETSEL.add(c.value):RETSEL.delete(c.value);redraw()}));
   if(!ok.length)return;
   if(prevTel)$('tel').value=prevTel;
   const fmtN=(v,dec)=>numDim(v).toLocaleString('pt-BR',{maximumFractionDigits:dec});
