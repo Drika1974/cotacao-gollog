@@ -331,12 +331,13 @@ function render(res,vols,o,d,keep){
     document.querySelectorAll('.res').forEach((r,i)=>r.classList.toggle('on',document.querySelectorAll('.pick')[i].checked));
     if(!sel.length){$('txt').value='';$('msgHint').className='hint bad';$('msgHint').textContent='Marque pelo menos um serviço para montar a mensagem.';updWa();return}
     $('msgHint').className='hint';$('msgHint').textContent=`${sel.length} serviço${sel.length>1?'s':''} na mensagem.`;
-    const line=q=>{const p=q.mode==='ret'&&POINTS[q.destinationPointCode];
-        let t=`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`;
-        if(q.mode==='ret')t+=p?`\n   📍 ${nm(p.name)}\n   ${addrOf(p)}\n   🕘 ${hours(p)}${p.phoneNumber?`\n   ☎️ ${fmtPhone(p.phoneNumber)}`:''}`:`\n   📍 ${destLbl(q)}`;
-        return t};
+    const line=q=>`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`;
+    const local=code=>{const p=POINTS[code];
+        return p?`📍 *Local de retirada:* ${nm(p.name)}\n${addrOf(p)}${hours(p)?`\n🕘 ${hours(p)}`:''}${p.phoneNumber?`\n☎️ ${fmtPhone(p.phoneNumber)}`:''}`:`📍 *Local de retirada:* ${code}`};
     const blocks=['ent','ret'].map(m=>{const s=sel.filter(q=>q.mode===m);if(!s.length)return '';
-        return (m==='ent'?'*🚚 Entrega no endereço do destinatário*\n':'*📍 Retirada no ponto Gollog*\n')+s.map(line).join(m==='ret'?'\n\n':'\n')}).filter(Boolean);
+        if(m==='ent')return '*🚚 Entrega no endereço do destinatário*\n'+s.map(line).join('\n');
+        const pts=[...new Set(s.map(q=>q.destinationPointCode))];
+        return '*📍 Retirada no ponto Gollog*\n'+pts.map(c=>s.filter(q=>q.destinationPointCode===c).map(line).join('\n')+'\n\n'+local(c)).join('\n\n')}).filter(Boolean);
     $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n\n`+blocks.join('\n\n')+
       `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`;
     updWa();
