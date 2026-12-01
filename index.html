@@ -56,6 +56,7 @@ textarea{width:100%;font:15px/1.5 Ubuntu,sans-serif;padding:10px 12px;border:1px
 .old{font-size:15px;color:var(--mute);text-decoration:line-through;margin-left:6px;font-weight:400}
 .dsc td{color:var(--ok);font-weight:500}
 .dest{font-size:13px;color:var(--mute);margin-top:2px}.dest b{color:var(--ink);font-weight:500}
+.mh{font-size:17px;margin:18px 0 10px}
 .vol.head{font-size:12px;color:var(--mute);margin-bottom:2px}
 .rh{font-size:20px;color:var(--ink);font-weight:700;margin:8px 0 12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
@@ -103,7 +104,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
     <div class="g4">
       <div><label for="o">CEP de origem *</label><input id="o" class="cep" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="_____-___" required><div class="hint" id="o-h"></div></div>
       <div><label for="d">CEP de destino *</label><input id="d" class="cep" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="_____-___" required><div class="hint" id="d-h"></div></div>
-      <div><label for="ent">Entrega</label><select id="ent"><option value="1">No endereço do destinatário</option><option value="0">Retirar no ponto Gollog</option></select></div>
+      <div><label for="ent">Modalidade no destino</label><select id="ent"><option value="ambas" selected>Entrega e retirada (as duas)</option><option value="1">Só entrega no endereço</option><option value="0">Só retirada no ponto Gollog</option></select></div>
       <div><label for="col">Coleta</label><select id="col"><option value="0">Cliente leva na loja</option><option value="1">Coletar no endereço</option></select></div>
     </div>
     <div id="spWarn"></div>
@@ -238,15 +239,16 @@ $('f').addEventListener('submit',async e=>{
   const prods=[...document.querySelectorAll('#svcs .svc-on:checked')].map(i=>i.value);
   $('extra').value.split(',').map(s=>s.trim().toUpperCase()).filter(s=>s&&!prods.includes(s)).forEach(s=>prods.push(s));
   if(!prods.length){$('out').className='empty';$('out').textContent='Escolha pelo menos um serviço.';return}
-  const body={originPostalCode:o,destinationPostalCode:d,toDelivery:$('ent').value==='1',toCollect:$('col').value==='1',volumes};
+  const body={originPostalCode:o,destinationPostalCode:d,toCollect:$('col').value==='1',volumes};
   const vd=num($('vd').value);if(vd)body.declaredValue=Math.round(vd);
   if($('seg').value!=='')body.insuranceType=+$('seg').value;
   if(cep($('doc').value))body.customerDocument=cep($('doc').value);
   if($('tok').value.trim())body.customerToken=$('tok').value.trim();
   if($('ac').value.trim())body.agreementCode=$('ac').value.trim();
   $('go').disabled=true;$('go').innerHTML='<span class="spin"></span> Cotando…';
-  const res=await Promise.all(prods.map(p=>quote(p,body)));
-  if(!body.toDelivery){const codes=new Set();res.forEach(r=>(r.list||[]).forEach(q=>codes.add(q.destinationPointCode)));await Promise.all([...codes].filter(c=>!(c in POINTS)).map(loadPoint));}
+  const modes=$('ent').value==='ambas'?[true,false]:[$('ent').value==='1'];
+  const res=(await Promise.all(modes.flatMap(m=>prods.map(p=>quote(p,{...body,toDelivery:m}).then(r=>{const md=m?'ent':'ret';r.mode=md;(r.list||[]).forEach(q=>q.mode=md);return r})))));
+  if(modes.includes(false)){const codes=new Set();res.forEach(r=>(r.list||[]).forEach(q=>{if(q.mode==='ret')codes.add(q.destinationPointCode)}));await Promise.all([...codes].filter(c=>!(c in POINTS)).map(loadPoint));}
   $('go').disabled=false;$('go').textContent='Cotar frete';
   render(res,vols,o,d);
   $('resSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
@@ -269,8 +271,8 @@ const addrOf=p=>p?`${String(p.address||'').replace(/^(Avenida|Rua|Av)\.\s/,'$1 '
 function render(res,vols,o,d,keep){
   state=[res,vols,o,d];
   const prevPick=new Set(keep?[...document.querySelectorAll('.pick:checked')].map(c=>c.dataset.c):[]);
-  const keyOf=q=>q.serviceCode+'@'+q.destinationPointCode;
-  const retira=$('ent').value!=='1';
+  const keyOf=q=>q.mode+':'+q.serviceCode+'@'+q.destinationPointCode;
+  const MODE={ent:'🚚 Entrega no endereço do destinatário',ret:'📍 Retirada no ponto Gollog'};
   const destLbl=q=>`${q.destinationPointCode} · ${String(q.destinationPointDescription||'').replace(/^\w+\s*-\s*/,'')}`;
   const prevTel=keep&&$('tel')?$('tel').value:'';
   const ok=[];res.forEach(r=>(r.list||[]).forEach(q=>ok.push(priced(q))));
@@ -278,18 +280,19 @@ function render(res,vols,o,d,keep){
   const fails=res.filter(r=>r.error);
   const q0=ok[0];
   const pesoReal=q0?q0.volumes.reduce((s,v)=>s+v.totalWeight,0):0;
-  let h=`<div class="sum"><span>De <b>${esc(fmtCep(o))}</b></span><span>Para <b>${esc(fmtCep(d))}${q0&&!retira?' · '+esc(q0.destinationPointCode):''}</b></span>`;
+  let h=`<div class="sum"><span>De <b>${esc(fmtCep(o))}</b></span><span>Para <b>${esc(fmtCep(d))}</b></span>`;
   if(q0)h+=`<span>Peso real <b>${pesoReal.toLocaleString('pt-BR')} kg</b></span><span>Peso cobrado <b>${Number(q0.totalChargeableWeight).toLocaleString('pt-BR')} kg</b></span>`;
   h+='</div>';
   if(ok.length){
     h+='<p class="base" style="margin:0 0 12px">Marque <b>Enviar ao cliente</b> nos serviços que vão na mensagem.</p>';
-    h+='<div class="grid">'+ok.map((q,i)=>`<div class="res ${i===0?'best':''}">${i===0?'<span class="tag">Mais barato</span>':''}
+    const modesIn=['ent','ret'].filter(m=>ok.some(q=>q.mode===m));
+    h+=modesIn.map(m=>{const items=ok.map((q,i)=>[q,i]).filter(([q])=>q.mode===m);const best=items[0][1];return `<h3 class="mh">${MODE[m]}</h3><div class="grid">`+items.map(([q,i])=>`<div class="res ${i===best?'best':''}">${i===best?'<span class="tag">Mais barato</span>':''}
       <label class="send"><input type="checkbox" class="pick" data-i="${i}" data-c="${esc(keyOf(q))}" ${prevPick.has(keyOf(q))?'checked':''}> Enviar ao cliente</label>
-      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>${retira?`<div class="dest">Retirada em <b>${esc(destLbl(q))}</b>${POINTS[q.destinationPointCode]?`<br>${esc(addrOf(POINTS[q.destinationPointCode]))}<br>${esc(hours(POINTS[q.destinationPointCode]))}${POINTS[q.destinationPointCode].phoneNumber?' · Tel. '+esc(fmtPhone(POINTS[q.destinationPointCode].phoneNumber)):''}`:''}</div>`:''}
+      <div class="svc">${esc(NAME[q.serviceCode]||q.serviceDescription)}</div>${q.mode==='ret'?`<div class="dest">Retirada em <b>${esc(destLbl(q))}</b>${POINTS[q.destinationPointCode]?`<br>${esc(addrOf(POINTS[q.destinationPointCode]))}<br>${esc(hours(POINTS[q.destinationPointCode]))}${POINTS[q.destinationPointCode].phoneNumber?' · Tel. '+esc(fmtPhone(POINTS[q.destinationPointCode].phoneNumber)):''}`:''}</div>`:''}
       <div class="tot">${brl(q.final)}${q.final!==q.totalValue?`<span class="old">${brl(q.totalValue)}</span>`:''}</div>
       <div class="pz">${esc(q.timeToDelivery)} dias úteis${q.agreementInfo?' · acordo: '+esc(q.agreementInfo):''}</div>
       <table><tr><td>Frete</td><td>${brl(q.freightValue)}</td></tr>${q.desc?`<tr class="dsc"><td>Desconto ${q.pct.toLocaleString('pt-BR')}% no frete</td><td>− ${brl(q.desc)}</td></tr>`:''}${(q.charges||[]).map(c=>`<tr><td>${esc(c.description)}</td><td>${brl(c.value)}</td></tr>`+(isTxtf(c)?`<tr class="dsc"><td>Desconto 100% na taxa de transferência</td><td>− ${brl(c.value)}</td></tr>`:'')).join('')}${q.txOld?`<tr><td>Taxa de transferência (${q.txKg} kg × R$ 0,50)</td><td>${brl(q.txNew)}</td></tr>`:''}</table>
-    </div>`).join('')+'</div>';
+    </div>`).join('')+'</div>'}).join('');
     h+=`<div class="sec msg"><h2>Mensagem para o cliente</h2>
       <div class="msgrow">
         <div><label for="txt">Texto (pode editar antes de enviar)</label><textarea id="txt" rows="9"></textarea></div>
@@ -301,7 +304,7 @@ function render(res,vols,o,d,keep){
         </div>
       </div></div>`;
   }else h+='<div class="empty" style="padding:30px">Nenhum serviço retornou preço para esta cotação.</div>';
-  if(fails.length)h+='<h2 style="margin-top:18px">Sem cotação</h2><div class="grid">'+fails.map(f=>`<div class="fail"><b>${esc(NAME[f.product]||f.product)}</b><br>${esc(f.error.replace(/\\n|\n/g,' ').slice(0,220))}${HINT[f.product]?'<br><i>'+esc(HINT[f.product])+'</i>':''}</div>`).join('')+'</div>';
+  if(fails.length)h+='<h2 style="margin-top:18px">Sem cotação</h2><div class="grid">'+fails.map(f=>`<div class="fail"><b>${esc(NAME[f.product]||f.product)}${f.mode==='ret'?' · retirada':f.mode==='ent'?' · entrega':''}</b><br>${esc(f.error.replace(/\\n|\n/g,' ').slice(0,220))}${HINT[f.product]?'<br><i>'+esc(HINT[f.product])+'</i>':''}</div>`).join('')+'</div>';
   h+='<p class="base" style="margin-top:14px">Valores da API da Gollog no momento da consulta. O prazo conta a partir da entrega da carga no ponto Gollog.</p>';
   $('out').className='';$('out').innerHTML=h;
   if(!ok.length)return;
@@ -319,7 +322,6 @@ function render(res,vols,o,d,keep){
   const dados=`*Dados da carga*\n`+
     `📍 Origem: CEP ${fmtCep(o)}\n`+
     `📍 Destino: CEP ${fmtCep(d)}\n`+
-    `🚚 Entrega: ${$('ent').value==='1'?'no endereço do destinatário':'retirada no ponto Gollog de destino'}\n`+
     `📥 Coleta: ${$('col').value==='1'?'coleta no endereço do remetente':'postagem na nossa loja'}\n`+
     `📦 Volumes:\n${volLines}\n`+
     `⚖️ Total: ${totVol} volume${totVol>1?'s':''}, ${totPeso.toLocaleString('pt-BR',{maximumFractionDigits:3})} kg`+
@@ -329,11 +331,13 @@ function render(res,vols,o,d,keep){
     document.querySelectorAll('.res').forEach((r,i)=>r.classList.toggle('on',document.querySelectorAll('.pick')[i].checked));
     if(!sel.length){$('txt').value='';$('msgHint').className='hint bad';$('msgHint').textContent='Marque pelo menos um serviço para montar a mensagem.';updWa();return}
     $('msgHint').className='hint';$('msgHint').textContent=`${sel.length} serviço${sel.length>1?'s':''} na mensagem.`;
-    $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n`+
-      sel.map(q=>{const p=retira&&POINTS[q.destinationPointCode];
+    const line=q=>{const p=q.mode==='ret'&&POINTS[q.destinationPointCode];
         let t=`✅ *${NAME[q.serviceCode]||q.serviceDescription}*: ${brl(q.final)} — prazo de ${q.timeToDelivery} dias úteis`;
-        if(retira)t+=p?`\n   📍 Retirada: ${nm(p.name)}\n   ${addrOf(p)}\n   🕘 ${hours(p)}${p.phoneNumber?`\n   ☎️ ${fmtPhone(p.phoneNumber)}`:''}`:`\n   📍 Retirada em ${destLbl(q)}`;
-        return t}).join(retira?'\n\n':'\n')+
+        if(q.mode==='ret')t+=p?`\n   📍 ${nm(p.name)}\n   ${addrOf(p)}\n   🕘 ${hours(p)}${p.phoneNumber?`\n   ☎️ ${fmtPhone(p.phoneNumber)}`:''}`:`\n   📍 ${destLbl(q)}`;
+        return t};
+    const blocks=['ent','ret'].map(m=>{const s=sel.filter(q=>q.mode===m);if(!s.length)return '';
+        return (m==='ent'?'*🚚 Entrega no endereço do destinatário*\n':'*📍 Retirada no ponto Gollog*\n')+s.map(line).join(m==='ret'?'\n\n':'\n')}).filter(Boolean);
+    $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG* 😊\n\n${dados}\n\n*Opções de envio*\n\n`+blocks.join('\n\n')+
       `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`;
     updWa();
   };
