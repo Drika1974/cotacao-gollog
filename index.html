@@ -315,7 +315,7 @@ function render(res,vols,o,d,keep){
     const modesIn=['ent','ret'].filter(m=>ok.some(q=>q.mode===m));
     const retCodes=[...new Set(ok.filter(q=>q.mode==='ret').map(q=>q.destinationPointCode))];
     const isSug=c=>ok.some(q=>q.mode==='ret'&&q.destinationPointCode===c&&q.suggested);
-    const pLbl=c=>{const p=POINTS[c];return p?`${c} · ${nm(p.name)} – ${tc(p.neighborhood)}`:c};
+    const pLbl=c=>{const p=POINTS[c];return p?`${c} · ${nm(p.name)} – ${addrOf(p)}`:c};
     h+=modesIn.map(m=>{const items=ok.map((q,i)=>[q,i]).filter(([q])=>q.mode===m&&(m!=='ret'||RETSEL.has(q.destinationPointCode)));
       const head=`<h3 class="mh">${MODE[m]}</h3>`+(m==='ret'?`<div class="psel"><div class="gtitle">Pontos de retirada para oferecer ao cliente</div>`+retCodes.map(c=>`<label><input type="checkbox" class="rsel" value="${esc(c)}" ${RETSEL.has(c)?'checked':''}> ${esc(pLbl(c))}${isSug(c)?' <small class="sugt">indicado pela Gollog para este CEP</small>':''}</label>`).join('')+'</div>':'');
       if(!items.length)return head+'<div class="empty" style="padding:16px">Marque um ponto de retirada acima.</div>';
