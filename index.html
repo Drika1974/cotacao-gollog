@@ -243,7 +243,7 @@ $('f').addEventListener('submit',async e=>{
   const prods=[...document.querySelectorAll('#svcs .svc-on:checked')].map(i=>i.value);
   $('extra').value.split(',').map(s=>s.trim().toUpperCase()).filter(s=>s&&!prods.includes(s)).forEach(s=>prods.push(s));
   if(!prods.length){$('out').className='empty';$('out').textContent='Escolha pelo menos um serviço.';return}
-  const body={originPostalCode:o,destinationPostalCode:d,toCollect:$('col').value==='1',volumes};
+  const body={originPointCode:BASE,originPostalCode:o,destinationPostalCode:d,toCollect:$('col').value==='1',volumes};
   const vd=num($('vd').value);if(vd)body.declaredValue=Math.round(vd);
   if($('seg').value!=='')body.insuranceType=+$('seg').value;
   if(cep($('doc').value))body.customerDocument=cep($('doc').value);
