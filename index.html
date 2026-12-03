@@ -302,6 +302,7 @@ function render(res,vols,o,d,keep){
   const MODE={ent:'🚚 Entrega no endereço do destinatário',ret:'📍 Retirada no ponto Gollog'};
   const destLbl=q=>`Gollog - Base ${q.destinationPointCode}`;
   const prevTel=keep&&$('tel')?$('tel').value:'';
+  const prevModelo=keep&&$('modelo')?$('modelo').value:'';
   const ok=[];res.forEach(r=>(r.list||[]).forEach(q=>ok.push(priced(q))));
   ok.sort((a,b)=>a.final-b.final||a.timeToDelivery-b.timeToDelivery);last=ok;
   const fails=res.filter(r=>r.error);
@@ -330,6 +331,7 @@ function render(res,vols,o,d,keep){
       <div class="msgrow">
         <div><label for="txt">Texto (pode editar antes de enviar)</label><textarea id="txt" rows="9"></textarea></div>
         <div class="side">
+          <label for="modelo">Modelo da mensagem</label><select id="modelo"><option value="completa">Completa (cliente novo)</option><option value="curta">Curta (cliente frequente)</option></select>
           <label for="tel">WhatsApp do cliente (com DDD)</label><input id="tel" inputmode="tel" placeholder="(19) 99999-9999">
           <a id="wa" class="wa off" href="#" target="_blank" rel="noopener">Abrir no WhatsApp</a>
           <button class="copy" id="cp" type="button">Copiar mensagem</button>
@@ -343,6 +345,7 @@ function render(res,vols,o,d,keep){
   document.querySelectorAll('.rsel').forEach(c=>c.addEventListener('change',()=>{c.checked?RETSEL.add(c.value):RETSEL.delete(c.value);redraw()}));
   if(!ok.length)return;
   if(prevTel)$('tel').value=prevTel;
+  if(prevModelo)$('modelo').value=prevModelo;
   const fmtN=(v,dec)=>numDim(v).toLocaleString('pt-BR',{maximumFractionDigits:dec});
   const totVol=vols.reduce((s,v)=>s+(parseInt(v.q)||1),0);
   const totPeso=vols.reduce((s,v)=>s+numDim(v.p),0);
@@ -372,8 +375,11 @@ function render(res,vols,o,d,keep){
         if(m==='ent')return '*🚚 Entrega no endereço do destinatário*\n'+s.map(line).join('\n');
         const pts=[...new Set(s.map(q=>q.destinationPointCode))];
         return '*📍 Retirada no ponto Gollog*\n'+pts.map(c=>s.filter(q=>q.destinationPointCode===c).map(line).join('\n')+'\n\n'+local(c)).join('\n\n')}).filter(Boolean);
-    $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG VINHEDO - SP* ✈️\n_Gollog, a empresa de cargas da GOL Linhas Aéreas e a maior operação de carga aérea regular do Brasil._\n\n${dados}\n\n*✈️ Opções de envio aéreo*\n\n`+blocks.join('\n\n')+
-      `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._\n\nPode ficar tranquilo: sua encomenda está em boas mãos. Conte com a Gollog Vinhedo para levar o que é importante para você! 📦✨`;
+    const curta=$('modelo').value==='curta';
+    const abertura=curta?'Olá! Segue a cotação 😊':'Olá! Segue a cotação do seu envio pela *GOLLOG VINHEDO - SP* ✈️\n_Gollog, a empresa de cargas da GOL Linhas Aéreas e a maior operação de carga aérea regular do Brasil._';
+    const fecho=curta?'':'\n\nPode ficar tranquilo: sua encomenda está em boas mãos. Conte com a Gollog Vinhedo para levar o que é importante para você! 📦✨';
+    $('txt').value=`${abertura}\n\n${dados}\n\n*✈️ Opções de envio aéreo*\n\n`+blocks.join('\n\n')+
+      `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`+fecho;
     updWa();
   };
   const updWa=()=>{
@@ -383,6 +389,7 @@ function render(res,vols,o,d,keep){
     a.href=okTel&&t?`https://wa.me/${n}?text=${encodeURIComponent(t)}`:'#';
   };
   document.querySelectorAll('.pick').forEach(c=>c.addEventListener('change',build));
+  $('modelo').addEventListener('change',build);
   $('tel').addEventListener('input',updWa);$('txt').addEventListener('input',updWa);
   $('wa').addEventListener('click',e=>{if($('wa').classList.contains('off')){e.preventDefault();$('msgHint').className='hint bad';$('msgHint').textContent=$('txt').value.trim()?'Digite o WhatsApp do cliente com DDD.':'Marque pelo menos um serviço.'}});
   $('cp').onclick=async()=>{
