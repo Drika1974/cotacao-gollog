@@ -373,7 +373,7 @@ function render(res,vols,o,d,keep){
         const pts=[...new Set(s.map(q=>q.destinationPointCode))];
         return '*📍 Retirada no ponto Gollog*\n'+pts.map(c=>s.filter(q=>q.destinationPointCode===c).map(line).join('\n')+'\n\n'+local(c)).join('\n\n')}).filter(Boolean);
     $('txt').value=`Olá! Segue a cotação do seu envio pela *GOLLOG VINHEDO - SP* 😊\n\n${dados}\n\n*Opções de envio*\n\n`+blocks.join('\n\n')+
-      `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._`;
+      `\n\n_Valores sujeitos a alteração após a conferência da carga em nossa base._\n\nPode ficar tranquilo: sua encomenda está em boas mãos. Conte com a Gollog Vinhedo para levar o que é importante para você! 📦✨`;
     updWa();
   };
   const updWa=()=>{
